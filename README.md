@@ -26,12 +26,12 @@ Add NVNetworkKit as a dependency in Xcode:
 ```
    https://github.com/valeranirav/NVNetworkKit.git
 ```
-3. Choose **Up to Next Major Version**, starting at `0.1.0`.
+3. Choose **Up to Next Major Version**, starting at `0.2.0`.
 Or add it to your `Package.swift`:
  
 ```swift
 dependencies: [
-    .package(url: "https://github.com/valeranirav/NVNetworkKit.git", from: "0.1.0")
+    .package(url: "https://github.com/valeranirav/NVNetworkKit.git", from: "0.2.0")
 ]
 ```
  
