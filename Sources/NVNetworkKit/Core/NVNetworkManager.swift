@@ -24,36 +24,22 @@ public final class NVNetworkManager: NVNetworkManagerProtocol, Sendable {
 
     private let client: NVNetworkClient
     private let builder: NVNetworkRequestBuilder
-    private let defaultRetryPolicy: NVRetryPolicy
-    private let defaultHeaders: NVHeaders
-    private let decoder: JSONDecoder
-
-    /// Supplies auth headers (e.g. "Authorization": "Bearer ...") for
-    /// endpoints whose `shouldAuthenticate` is true. An `async throws`
-    /// closure so it can genuinely await a token refresh if needed before
-    /// a request goes out — not just read a value that's already on hand.
-    private let authHeadersProvider: @Sendable () async throws -> NVHeaders
+    private let configuration: NVNetworkConfiguration
 
     public init(
-        client: NVNetworkClient = NVNetworkClient(),
-        defaultRetryPolicy: NVRetryPolicy = .default,
-        defaultHeaders: NVHeaders = [:],
-        decoder: JSONDecoder = JSONDecoder(),
-        authHeadersProvider: @escaping @Sendable () async throws -> NVHeaders = { [:] }
+        configuration: NVNetworkConfiguration = .none,
+        client: NVNetworkClient = NVNetworkClient()
     ) {
+        self.configuration = configuration
         self.client = client
         self.builder = NVNetworkRequestBuilder()
-        self.defaultRetryPolicy = defaultRetryPolicy
-        self.defaultHeaders = defaultHeaders
-        self.decoder = decoder
-        self.authHeadersProvider = authHeadersProvider
     }
 
     // MARK: - request(_:)
     public func request<T: Decodable & Sendable>(_ endpoint: NVNetworkEndpoint) async throws -> T {
         let urlRequest = try await buildURLRequest(for: endpoint)
 
-        let (data, _) = try await NVRetryRunner.run(policy: defaultRetryPolicy) {
+        let (data, _) = try await NVRetryRunner.run(policy: configuration.defaultRetryPolicy) {
             try await self.client.execute(urlRequest)
         }
 
@@ -62,7 +48,7 @@ public final class NVNetworkManager: NVNetworkManagerProtocol, Sendable {
         }
 
         do {
-            return try decoder.decode(T.self, from: data)
+            return try configuration.decoder.decode(T.self, from: data)
         } catch {
             throw NVNetworkError.decoding(description: String(describing: error))
         }
@@ -75,7 +61,8 @@ private extension NVNetworkManager {
     func buildURLRequest(for endpoint: NVNetworkEndpoint) async throws -> URLRequest {
         try builder.build(
             endpoint: endpoint,
-            defaultHeaders: defaultHeaders        
+            configuration: configuration,
+            defaultHeaders: configuration.defaultHeaders        
         )
     }
 }
