@@ -28,7 +28,19 @@ public protocol NVNetworkEndpoint: Sendable {
     /// a URL can fail (bad string interpolation, missing path component,
     /// etc) — returning nil lets the caller surface that as a real error
     /// instead of crashing with a force-unwrap.
+    ///
+    /// NOTE: If you provide a `path` instead of a full `url`, the URL will
+    /// be constructed by combining the base URL from NVNetworkConfiguration
+    /// with your path. You can use either approach:
+    /// - Full URL: return URL(string: "https://api.example.com/users/123")
+    /// - Path-based: implement `path` property and return nil here
     var url: URL? { get }
+
+    /// The path relative to the base URL (e.g., "/api/users/123").
+    /// Only used if `url` returns nil. The path will be combined with
+    /// the base URL from NVNetworkConfiguration.
+    /// Should start with a forward slash.
+    var path: String? { get }
 
     /// The HTTP method. Defaults to .get.
     var method: NVRequestMethod { get }
@@ -59,9 +71,11 @@ public protocol NVNetworkEndpoint: Sendable {
 
 // MARK: - Default implementations
 //
-// A simple GET endpoint can conform with nothing but `url` and `cachingKey`.
+// A simple GET endpoint can conform with nothing but `path` (or `url`) and `cachingKey`.
 
 public extension NVNetworkEndpoint {
+    var url: URL? { nil }
+    var path: String? { nil }
     var method: NVRequestMethod { .get }
     var bodyParameters: NVParameters? { nil }
     var bodyData: Data? { nil }

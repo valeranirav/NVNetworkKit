@@ -28,14 +28,15 @@ public struct NVNetworkRequestBuilder: Sendable {
     ///
     /// - Parameters:
     ///   - endpoint: the endpoint describing the request to build.
+    ///   - configuration: the network configuration containing base URL.
     ///   - defaultHeaders: headers NVNetworkManager applies to every call.
-    ///     `endpoint.shouldAuthenticate` is true.
-    public func build(endpoint: NVNetworkEndpoint, defaultHeaders: NVHeaders = [:]) throws -> URLRequest {
-        guard let baseURL = endpoint.url else {
-            throw NVNetworkError.invalidURL
-        }
-
-        let url = try applyingQueryParameters(endpoint.queryParameters, to: baseURL)
+    public func build(
+        endpoint: NVNetworkEndpoint,
+        configuration: NVNetworkConfiguration = .none,
+        defaultHeaders: NVHeaders = [:]
+    ) throws -> URLRequest {
+        let resolvedURL = try resolveURL(for: endpoint, configuration: configuration)
+        let url = try applyingQueryParameters(endpoint.queryParameters, to: resolvedURL)
 
         var urlRequest = URLRequest(url: url, timeoutInterval: endpoint.timeout)
         urlRequest.httpMethod = endpoint.method.rawValue
@@ -51,6 +52,44 @@ public struct NVNetworkRequestBuilder: Sendable {
         try applyBody(from: endpoint, to: &urlRequest)
 
         return urlRequest
+    }
+
+    // MARK: - URL Resolution
+    
+    /// Resolves the final URL for an endpoint by either using the endpoint's
+    /// full URL or combining the base URL from configuration with the endpoint's path.
+    private func resolveURL(
+        for endpoint: NVNetworkEndpoint,
+        configuration: NVNetworkConfiguration
+    ) throws -> URL {
+        // If endpoint provides a full URL, use it directly
+        if let fullURL = endpoint.url {
+            return fullURL
+        }
+        
+        // Otherwise, combine base URL with path
+        guard let path = endpoint.path else {
+            throw NVNetworkError.invalidURL
+        }
+        
+        // Ensure base URL is not empty when using path-based approach
+        guard !configuration.baseURL.isEmpty else {
+            throw NVNetworkError.invalidURL
+        }
+        
+        // Build the full URL string
+        let urlString: String
+        if path.hasPrefix("/") {
+            urlString = configuration.baseURL + path
+        } else {
+            urlString = configuration.baseURL + "/" + path
+        }
+        
+        guard let url = URL(string: urlString) else {
+            throw NVNetworkError.invalidURL
+        }
+        
+        return url
     }
 
     // MARK: - Query parameters
